@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="A classic Snake game. Play with your keyboard or touch controls.">
+<title>Snake — ChatGPT</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#182438;--line:#2a3b54;--text:#eef4ff;--muted:#a7b6ca;--green:#75e6a1;--food:#ff7b72}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#20344b 0%,var(--bg) 58%);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,620px)}
+header{text-align:center;margin-bottom:18px}
+h1{font-size:clamp(2.1rem,8vw,3.3rem);line-height:1.1;margin:0 0 6px;letter-spacing:.04em}
+header p{margin:0;color:var(--muted)}
+.card{background:rgba(24,36,56,.94);border:1px solid var(--line);border-radius:22px;padding:clamp(14px,4vw,24px);box-shadow:0 22px 60px #0005}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}
+.scorebox{display:flex;gap:18px}
+.scorebox span{display:block;color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.08em}
+.scorebox strong{font-size:1.35rem}
+.badge{font-size:.85rem;color:var(--green);font-weight:650}
+.board-wrap{position:relative;width:100%;aspect-ratio:1;border:2px solid #3b506b;border-radius:12px;overflow:hidden;background:#0b1421}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#091321bd;backdrop-filter:blur(3px)}
+.overlay[hidden]{display:none}
+.overlay-box{max-width:290px}
+.overlay h2{margin:0 0 6px;font-size:1.7rem}
+.overlay p{margin:0 0 16px;color:#c3d0e1}
+button{border:0;border-radius:12px;background:var(--green);color:#102018;font:700 1rem system-ui;padding:11px 18px;cursor:pointer}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+button.secondary{background:#2b3d55;color:var(--text);border:1px solid #435873}
+.actions{display:flex;gap:10px;justify-content:center;margin-top:15px}
+.hint{text-align:center;color:var(--muted);font-size:.88rem;margin:12px 0 0}
+.mobile-controls{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px);gap:7px;justify-content:center;margin:18px auto 0}
+.mobile-controls button{padding:0;font-size:1.2rem;background:#2b3d55;color:var(--text);border:1px solid #435873;touch-action:manipulation}
+.mobile-controls .up{grid-column:2}.mobile-controls .left{grid-column:1;grid-row:2}.mobile-controls .down{grid-column:2;grid-row:2}.mobile-controls .right{grid-column:3;grid-row:2}
+footer{text-align:center;color:#8192a9;font-size:.78rem;margin-top:14px}
+@media(min-width:600px){.mobile-controls{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>🐍 SNAKE</h1><p>A little classic arcade game</p></header>
+<section class="card" aria-label="Snake game">
+<div class="top">
+<div class="scorebox"><div><span>Score</span><strong id="score">0</strong></div><div><span>Best</span><strong id="best">0</strong></div></div>
+<div class="badge" id="status" aria-live="polite">Ready</div>
+</div>
+<div class="board-wrap">
+<canvas id="game" width="480" height="480" role="img" aria-label="Snake game board"></canvas>
+<div class="overlay" id="overlay"><div class="overlay-box"><h2 id="overlay-title">Ready to play?</h2><p id="overlay-text">Eat the food, grow longer, and avoid the walls and yourself.</p><button id="start">Start game</button></div></div>
+</div>
+<div class="actions"><button id="pause" class="secondary" disabled>Pause</button><button id="restart" class="secondary">Restart</button></div>
+<div class="mobile-controls" aria-label="Touch direction controls">
+<button class="up" data-dir="up" aria-label="Up">▲</button>
+<button class="left" data-dir="left" aria-label="Left">◀</button>
+<button class="down" data-dir="down" aria-label="Down">▼</button>
+<button class="right" data-dir="right" aria-label="Right">▶</button>
+</div>
+<p class="hint">Use arrow keys or W A S D. On mobile, use the direction pad or swipe on the board.</p>
+</section>
+<footer>Built for the ChatGPT GitHub Pages demo · Your best score is saved on this device.</footer>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),statusEl=document.getElementById('status');
+const overlay=document.getElementById('overlay'),titleEl=document.getElementById('overlay-title'),textEl=document.getElementById('overlay-text');
+const startBtn=document.getElementById('start'),pauseBtn=document.getElementById('pause'),restartBtn=document.getElementById('restart');
+const cells=20,unit=canvas.width/cells;
+let snake,food,dir,nextDir,score,best=Number(localStorage.getItem('chatgpt-snake-best')||0),timer=null,playing=false,paused=false,ended=false;
+bestEl.textContent=best;
+function randomFood(){let p;do{p={x:Math.floor(Math.random()*cells),y:Math.floor(Math.random()*cells)}}while(snake.some(s=>s.x===p.x&&s.y===p.y));return p}
+function reset(){snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;food=randomFood();scoreEl.textContent='0';draw()}
+function draw(){
+ ctx.clearRect(0,0,480,480);ctx.fillStyle='#0b1421';ctx.fillRect(0,0,480,480);
+ ctx.strokeStyle='#17263a';ctx.lineWidth=1;
+ for(let i=1;i<cells;i++){ctx.beginPath();ctx.moveTo(i*unit,0);ctx.lineTo(i*unit,480);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*unit);ctx.lineTo(480,i*unit);ctx.stroke()}
+ ctx.fillStyle='#ff7b72';ctx.beginPath();ctx.arc((food.x+.5)*unit,(food.y+.5)*unit,unit*.34,0,Math.PI*2);ctx.fill();
+ snake.forEach((p,i)=>{ctx.fillStyle=i===0?'#a2f5bd':'#55c987';ctx.beginPath();ctx.roundRect(p.x*unit+2,p.y*unit+2,unit-4,unit-4,5);ctx.fill()});
+ const h=snake[0];ctx.fillStyle='#102018';const ex=(h.x+.5)*unit+(dir.x===0?5:dir.x*4),ey=(h.y+.5)*unit+(dir.y===0?5:dir.y*4);ctx.beginPath();ctx.arc(ex-4,ey-3,2,0,Math.PI*2);ctx.arc(ex+4,ey-3,2,0,Math.PI*2);ctx.fill();
+}
+function showOverlay(title,message,button){titleEl.textContent=title;textEl.textContent=message;startBtn.textContent=button;overlay.hidden=false}
+function stop(){clearInterval(timer);timer=null;playing=false;pauseBtn.disabled=true}
+function finish(){stop();ended=true;statusEl.textContent='Game over';showOverlay('Game over!',`You scored ${score}. Give it another try!`,'Play again')}
+function tick(){
+ dir=nextDir;const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+ if(head.x<0||head.x>=cells||head.y<0||head.y>=cells||snake.some((p,i)=>i>0&&p.x===head.x&&p.y===head.y)){finish();return}
+ snake.unshift(head);
+ if(head.x===food.x&&head.y===food.y){score+=10;scoreEl.textContent=score;if(score>best){best=score;bestEl.textContent=best;localStorage.setItem('chatgpt-snake-best',best)}food=randomFood();if(score%50===0&&timer){clearInterval(timer);timer=setInterval(tick,Math.max(65,125-score/5))}}
+ else snake.pop();draw();
+}
+function start(){if(playing)return;if(ended)reset();overlay.hidden=true;playing=true;paused=false;ended=false;statusEl.textContent='Playing';pauseBtn.disabled=false;pauseBtn.textContent='Pause';timer=setInterval(tick,125)}
+function pause(){if(!playing)return;if(paused){paused=false;timer=setInterval(tick,125);pauseBtn.textContent='Pause';statusEl.textContent='Playing'}else{clearInterval(timer);timer=null;paused=true;pauseBtn.textContent='Resume';statusEl.textContent='Paused'}}
+function setDirection(name){const map={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};const d=map[name];if(!d)return;if(d.x===-dir.x&&d.y===-dir.y)return;nextDir=d;if(!playing&&!ended)start()}
+document.addEventListener('keydown',e=>{const keys={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};if(keys[e.key]){e.preventDefault();setDirection(keys[e.key])}if(e.key===' '){e.preventDefault();if(!playing&&!ended)start();else pause()}});
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>setDirection(b.dataset.dir)));
+let touch=null;canvas.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointerup',e=>{if(!touch)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch=null;if(Math.max(Math.abs(dx),Math.abs(dy))<15)return;setDirection(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))});
+startBtn.addEventListener('click',start);pauseBtn.addEventListener('click',pause);restartBtn.addEventListener('click',()=>{stop();ended=false;reset();statusEl.textContent='Ready';showOverlay('Ready to play?','Eat the food, grow longer, and avoid the walls and yourself.','Start game')});
+reset();showOverlay('Ready to play?','Eat the food, grow longer, and avoid the walls and yourself.','Start game');
+})();
+</script>
+</body>
+</html>
